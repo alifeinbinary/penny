@@ -58,6 +58,7 @@ from penny.tools.list_emails import ListEmailsTool
 from penny.tools.list_folders import ListFoldersTool
 from penny.tools.read_emails import ReadEmailsTool
 from penny.tools.search_emails import SearchEmailsTool
+from penny.mcp.integration import mcp_integration
 
 logger = logging.getLogger(__name__)
 
@@ -915,7 +916,30 @@ async def main() -> None:
     logger.info("  idle_threshold: %.0fs", config.runtime.IDLE_SECONDS)
     logger.info("  collector_idle_threshold: %.0fs", config.runtime.COLLECTOR_IDLE_SECONDS)
 
+    # Initialize MCP integration
+    from penny.mcp.integration import mcp_integration
+    
     agent = Penny(config)
+    
+    # Initialize MCP if enabled
+    if hasattr(agent, 'plugins') and agent.plugins:
+        zoho_plugin = None
+        invoice_ninja_plugin = None
+        
+        for plugin in agent.plugins:
+            if hasattr(plugin, 'zoho_client'):
+                zoho_plugin = plugin
+            elif hasattr(plugin, 'invoice_ninja_client'):
+                invoice_ninja_plugin = plugin
+        
+        # Initialize MCP with available plugins
+        mcp_integration.initialize(
+            zoho_client=getattr(zoho_plugin, 'zoho_client', None) if zoho_plugin else None,
+            invoice_ninja_client=getattr(invoice_ninja_plugin, 'invoice_ninja_client', None) if invoice_ninja_plugin else None,
+            calendar_client=getattr(zoho_plugin, 'calendar_client', None) if zoho_plugin else None,
+            projects_client=getattr(zoho_plugin, 'projects_client', None) if zoho_plugin else None
+        )
+    
     await agent.run()
 
 
